@@ -160,8 +160,13 @@
   <div class="card">
     <h2>1. Arrêté et exports Optimum</h2>
     <p style="margin-bottom:12px"><label>Date de l'export : <input type="date" id="cnfDate"></label></p>
-    <p style="font-size:13px;margin-bottom:8px">Choisissez un ou plusieurs fichiers « Informations des équipements », un par magasin.</p>
-    <input type="file" id="cnfFiles" accept=".xlsx" multiple>
+    <label class="drop-zone" id="cnfDrop" tabindex="0" style="display:block">
+      <input type="file" id="cnfFiles" accept=".xlsx" multiple>
+      <div class="icon">📥</div>
+      <p><strong>Glissez ici vos exports Optimum</strong> ou cliquez pour les choisir</p>
+      <p style="margin-top:6px;font-size:12px">Fichiers « Informations des équipements » (.xlsx), un par magasin</p>
+    </label>
+    <p style="margin-top:10px"><button type="button" class="btn btn-outline" id="cnfClear" hidden>Vider la liste</button></p>
     <p id="cnfStores" role="status" style="font-size:13px;margin-top:8px"></p>
   </div>
   <div class="card">
@@ -785,14 +790,24 @@ async function publishCnf() {
   // dernier fin de trimestre atteint, aujourd'hui compris
   el('cnfDate').value = q.getFullYear() + '-' + String(q.getMonth() + 1).padStart(2, '0') + '-' + String(q.getDate()).padStart(2, '0');
   el('cnfDate').onchange = () => { cnf.forEach(f => { f.done = false; f.result = ''; }); renderCnf(); };
-  el('cnfFiles').onchange = async () => {
-    cnf = [];
-    for (const file of el('cnfFiles').files) {
+  const addFiles = async list => {
+    for (const file of list) {
       try { cnf.push({ name: file.name, dossiers: await readExport(file), store: '' }); }
       catch (e) { cnf.push({ name: file.name, result: 'Fichier refusé : ' + e.message }); }
     }
+    el('cnfClear').hidden = !cnf.length;
     renderCnf();
   };
+  // les fichiers s'ajoutent à la liste : on peut en déposer un par un
+  el('cnfFiles').onchange = async () => { const list = [...el('cnfFiles').files]; el('cnfFiles').value = ''; await addFiles(list); };
+  el('cnfClear').onclick = () => { cnf = []; el('cnfClear').hidden = true; renderCnf(); };
+  const zone = el('cnfDrop');
+  zone.ondragover = e => { e.preventDefault(); zone.classList.add('drag-over'); };
+  zone.ondragleave = () => zone.classList.remove('drag-over');
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove('drag-over'); addFiles([...e.dataTransfer.files]); };
+  zone.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el('cnfFiles').click(); } };
+  // un fichier lâché à côté de l'encadré ne doit pas remplacer la page
+  ['dragover', 'drop'].forEach(t => window.addEventListener(t, e => e.preventDefault()));
   el('cnfBody').onchange = e => { const i = e.target.dataset.i; if (i === undefined) return; cnf[i].store = e.target.value; cnf[i].result = ''; renderCnf(); };
   el('cnfPublish').onclick = publishCnf;
 })();
