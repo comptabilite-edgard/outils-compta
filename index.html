@@ -12,34 +12,34 @@
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.30.0/lib/msal-browser.min.js" integrity="sha384-YnOjsoOxSYo65h1BXWnSq24bFbqW8HfzMWSEQxYEMRmjW9Vl1J3HZI3iZxqNYvIi" crossorigin="anonymous"></script>
 <style>
   :root {
-    --gold: #B8982A; --gold-light: #f5eecb;
+    --brand: #490C18; --coral: #E09780; --cream: #F5EAE3;
     --green: #3B6D11; --green-light: #e8f2df;
-    --bg: #F5F4EF; --red: #c0392b; --red-light: #fdecea;
+    --bg: #FBF7F4; --red: #c0392b; --red-light: #fdecea;
     --orange: #e67e22; --orange-light: #fef3e2;
-    --gray: #6b7280; --border: #ddd; --white: #fff;
+    --gray: #6b7280; --border: #EBDDD5; --white: #fff;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: Arial, sans-serif; background: var(--bg); color: #222; font-size: 14px; }
-  header { background: var(--green); color: white; padding: 18px 28px; display: flex; align-items: center; gap: 14px; }
+  header { background: white; color: var(--brand); border-bottom: 3px solid var(--coral); padding: 18px 28px; display: flex; align-items: center; gap: 14px; }
   header h1 { font-size: 18px; font-weight: 700; }
   header p { font-size: 12px; opacity: .8; margin-top: 3px; }
-  .badge-bpu { background: var(--gold); color: white; border-radius: 4px; padding: 2px 8px; font-size: 11px; font-weight: bold; margin-left: 10px; }
+  .badge-bpu { background: var(--brand); color: white; border-radius: 4px; padding: 2px 8px; font-size: 11px; font-weight: bold; margin-left: 10px; }
   main { max-width: 1100px; margin: 28px auto; padding: 0 18px; }
   .card { background: var(--white); border-radius: 10px; border: 1px solid var(--border); padding: 22px 26px; margin-bottom: 22px; }
-  .card h2 { font-size: 15px; color: var(--green); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .card h2 { font-size: 15px; color: var(--brand); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
   .drop-zone { border: 2px dashed var(--border); border-radius: 8px; padding: 30px; text-align: center; cursor: pointer; transition: all .2s; background: var(--bg); }
-  .drop-zone:hover, .drop-zone.drag-over { border-color: var(--gold); background: var(--gold-light); }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: var(--coral); background: var(--cream); }
   .drop-zone input { display: none; }
   .drop-zone .icon { font-size: 32px; margin-bottom: 8px; }
   .drop-zone p { color: var(--gray); font-size: 13px; }
-  .drop-zone strong { color: var(--green); }
+  .drop-zone strong { color: var(--brand); }
   .file-loaded { border-color: var(--green) !important; background: var(--green-light) !important; }
   .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 20px; border-radius: 6px; border: none; cursor: pointer; font-size: 14px; font-weight: 600; transition: opacity .15s; }
   .btn:disabled { opacity: .4; cursor: not-allowed; }
-  .btn-green { background: var(--green); color: white; }
-  .btn-gold { background: var(--gold); color: white; }
+  .btn-green { background: var(--brand); color: white; }
+  .btn-gold { background: var(--coral); color: var(--brand); }
   .btn-red { background: var(--red); color: white; }
-  .btn-outline { background: white; color: var(--green); border: 1.5px solid var(--green); }
+  .btn-outline { background: white; color: var(--brand); border: 1.5px solid var(--brand); }
   .btn:not(:disabled):hover { opacity: .88; }
   #statusMsg { padding: 10px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 13px; display: none; }
   .msg-info { background: #e8f4fd; color: #1a6fa8; border: 1px solid #b3d7f5; }
@@ -60,7 +60,7 @@
   .verdict-nok { background: var(--red-light); color: var(--red); border: 1.5px solid #f5c6c2; }
   .verdict-warn { background: var(--orange-light); color: var(--orange); border: 1.5px solid #f5c6a0; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { background: var(--green); color: white; padding: 9px 10px; text-align: left; font-weight: 600; }
+  th { background: var(--brand); color: white; padding: 9px 10px; text-align: left; font-weight: 600; }
   td { padding: 8px 10px; border-bottom: 1px solid #eee; vertical-align: top; }
   tr:hover td { background: #fafafa; }
   .status-pill { display: inline-block; padding: 2px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; }
@@ -80,7 +80,7 @@
   .filter-btn.active-ok { background: var(--green-light); border-color: var(--green); color: var(--green); }
   .filter-btn.active-err { background: var(--red-light); border-color: var(--red); color: var(--red); }
   .filter-btn.active-warn { background: var(--orange-light); border-color: var(--orange); color: var(--orange); }
-  .filter-btn.active-all { background: var(--green); border-color: var(--green); color: white; }
+  .filter-btn.active-all { background: var(--brand); border-color: var(--brand); color: white; }
   .info-facture { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; margin-bottom: 16px; padding: 10px 14px; background: var(--bg); border-radius: 6px; border: 1px solid var(--border); }
   .info-facture span { color: var(--gray); }
   .info-facture strong { color: #222; }
@@ -96,13 +96,18 @@
     #tableWrapper { max-height: none; overflow: visible; border: none; }
   }
   [hidden] { display:none !important; }
-  .tabs { display:flex; gap:4px; padding:0 28px; background:#fff; border-bottom:1px solid var(--border); }
-  .tab { border:0; background:none; padding:13px 16px; font:inherit; font-weight:600; color:var(--gray); border-bottom:3px solid transparent; cursor:pointer; }
-  .tab.active { color:var(--green); border-bottom-color:var(--gold); }
+  .logo { font-family: Georgia, 'Times New Roman', serif; font-size: 26px; letter-spacing: .06em; color: var(--coral); border-right: 1px solid var(--border); padding-right: 16px; }
+  .menu { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:18px; }
+  .menu h2 { grid-column:1/-1; color:var(--brand); font-family:Georgia,serif; font-size:22px; font-weight:400; }
+  .tile { display:block; text-align:left; font:inherit; background:white; border:1px solid var(--border); border-top:5px solid var(--coral); border-radius:12px; padding:22px; cursor:pointer; text-decoration:none; color:#222; }
+  .tile:hover, .tile:focus-visible { background:var(--cream); border-color:var(--coral); }
+  .tile strong { display:block; color:var(--brand); font-size:16px; margin-bottom:6px; }
+  .back { display:inline-block; margin-bottom:16px; color:var(--brand); font-weight:600; }
 </style>
 </head>
 <body>
 <header>
+  <span class="logo">EDGARD</span>
   <div>
     <h1>Outils compta</h1>
     <p>Groupe Edgard — Service comptabilité</p>
@@ -117,10 +122,12 @@
   <button type="button" class="btn btn-green" id="loginBtn" disabled>Se connecter avec Microsoft</button>
   <p id="loginError" role="alert" style="color:var(--red);margin-top:12px"></p>
 </section>
-<nav class="tabs no-print" hidden>
-  <button class="tab active" data-tool="eurofeu">Factures Eurofeu</button>
-</nav>
+<main id="menu" class="menu no-print" hidden>
+  <h2>Choisissez un outil</h2>
+  <a class="tile" href="#eurofeu"><strong>Factures Eurofeu</strong>Vérifier qu'une facture respecte les tarifs du contrat.</a>
+</main>
 <main id="tool-eurofeu" class="tool" hidden>
+  <a class="back no-print" href="#">← Retour au menu</a>
   <div class="card">
     <h2>Tarifs contractuels</h2>
     <p style="font-size:13px;margin-bottom:10px">Les tarifs sont lus sur le SharePoint Comptabilité.</p>
@@ -175,7 +182,7 @@
     </div>
   </div>
 </main>
-<footer>Groupe Edgard — Outil interne de rapprochement factures Eurofeu • tarifs contractuels lus dans un fichier à part</footer>
+<footer>Groupe Edgard — Outils internes du service comptabilité</footer>
 
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
@@ -635,6 +642,14 @@ async function loadFromSharePoint() {
   }
 }
 
+// Menu puis module : l'adresse (#eurofeu) permet d'utiliser le bouton Retour du navigateur.
+function showPage() {
+  const tool = document.getElementById('tool-' + location.hash.slice(1));
+  el('menu').hidden = !!tool;
+  document.querySelectorAll('.tool').forEach(t => { t.hidden = t !== tool; });
+  window.scrollTo(0, 0);
+}
+
 async function startLogin() {
   msalApp = new msal.PublicClientApplication({
     auth: {
@@ -655,8 +670,8 @@ async function startLogin() {
   el('who').textContent = account.username;
   el('gate').hidden = true;
   el('session').hidden = false;
-  document.querySelector('.tabs').hidden = false;
-  el('tool-eurofeu').hidden = false;
+  showPage();
+  window.addEventListener('hashchange', showPage);
   await loadFromSharePoint();
 }
 startLogin().catch(e => { el('loginError').textContent = 'La connexion a échoué : ' + e.message; });
