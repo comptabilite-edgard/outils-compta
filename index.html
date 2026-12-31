@@ -136,6 +136,26 @@
 <main id="menu" class="menu no-print" hidden>
   <h2>Choisissez un outil</h2>
   <a class="tile" href="#eurofeu"><strong>Factures Eurofeu</strong>Vérifier qu'une facture respecte les tarifs du contrat.</a>
+  <a class="tile" href="#cnf"><strong>Commandés non facturés</strong>Déposer les exports Optimum et préparer un fichier par magasin.</a>
+</main>
+<main id="tool-cnf" class="tool" hidden>
+  <a class="back" href="#">← Retour au menu</a>
+  <div class="card">
+    <h2>1. Arrêté et exports Optimum</h2>
+    <p style="margin-bottom:12px"><label>Date de l'export : <input type="date" id="cnfDate"></label></p>
+    <p style="font-size:13px;margin-bottom:8px">Choisissez un ou plusieurs fichiers « Informations des équipements », un par magasin.</p>
+    <input type="file" id="cnfFiles" accept=".xlsx" multiple>
+    <p id="cnfStores" role="status" style="font-size:13px;margin-top:8px"></p>
+  </div>
+  <div class="card">
+    <h2>2. Contrôle et enregistrement</h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Fichier</th><th>Magasin</th><th>Dossiers</th><th>Plus de 2 mois</th><th>Total vente</th><th>À 0 €</th><th>Résultat</th></tr></thead>
+      <tbody id="cnfBody"></tbody>
+    </table></div>
+    <p style="margin-top:16px"><button type="button" class="btn btn-green" id="cnfPublish" disabled>Enregistrer sur SharePoint</button></p>
+    <p id="cnfMsg" role="status" style="font-size:13px;margin-top:8px"></p>
+  </div>
 </main>
 <main id="tool-eurofeu" class="tool" hidden>
   <a class="back no-print" href="#">← Retour au menu</a>
@@ -623,7 +643,7 @@ const TARIFS = 'Outils/Tarifs_Eurofeu.xlsx';
 let msalApp, account;
 const el = id => document.getElementById(id);
 
-async function graph(path) {
+async function graph(path, options = {}) {
   let token;
   try {
     token = (await msalApp.acquireTokenSilent({ scopes: SCOPES, account })).accessToken;
@@ -631,9 +651,9 @@ async function graph(path) {
     if (e instanceof msal.InteractionRequiredAuthError) await msalApp.acquireTokenRedirect({ scopes: SCOPES, account });
     throw e;
   }
-  const r = await fetch('https://graph.microsoft.com/v1.0' + path, { headers: { Authorization: 'Bearer ' + token } });
+  const r = await fetch('https://graph.microsoft.com/v1.0' + path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + token } });
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('erreur ' + r.status + ' : ' + ((body.error && body.error.message) || r.statusText));
+  if (!r.ok) throw Object.assign(new Error('erreur ' + r.status + ' : ' + ((body.error && body.error.message) || r.statusText)), { status: r.status });
   return body;
 }
 
@@ -653,10 +673,118 @@ async function loadFromSharePoint() {
   }
 }
 
+// ---- Commandés non facturés : lecture des exports et un fichier par magasin sur SharePoint ----
+const CNF_DOSSIER = 'Commandés non facturés';
+let siteId, stores = [], cnf = [];
+const enc = path => path.split('/').map(encodeURIComponent).join('/');
+const drivePath = async path => {
+  siteId = siteId || (await graph('/sites/' + SITE)).id;
+  return '/sites/' + siteId + '/drive/root:/' + enc(path);
+};
+const plain = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const isoDate = v => {
+  if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); return d.y + '-' + String(d.m).padStart(2, '0') + '-' + String(d.d).padStart(2, '0'); }
+  const m = String(v || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? m[3] + '-' + m[2] + '-' + m[1] : '';
+};
+const amount = v => typeof v === 'number' ? v : parseFloat(String(v || '0').replace(/[€\s]/g, '').replace(',', '.')) || 0;
+
+// Limite « plus de 2 mois » : même jour deux mois avant l'arrêté (ou fin de mois si ce jour n'existe pas).
+function limit2Months(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m - 2, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 3, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+async function loadStores() {
+  if (stores.length) return;
+  try {
+    const item = await graph(await drivePath('Outils/Magasins.xlsx'));
+    const buf = await (await fetch(item['@microsoft.graph.downloadUrl'])).arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    stores = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }).slice(1)
+      .map(r => String(r[0] || '').trim()).filter(c => /^[\p{L}\p{N} _-]+$/u.test(c));
+    if (!stores.length) throw new Error('aucun code magasin en première colonne');
+    el('cnfStores').textContent = stores.length + ' magasins lus dans Outils/Magasins.xlsx';
+  } catch (e) {
+    el('cnfStores').textContent = 'Liste des magasins non lue (Outils/Magasins.xlsx) : ' + e.message;
+  }
+  renderCnf();
+}
+
+async function readExport(file) {
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+  const head = (rows[0] || []).map(plain);
+  const col = name => { const i = head.indexOf(plain(name)); if (i < 0) throw new Error('colonne absente : ' + name); return i; };
+  const c = { mev: col('Mise en vente le'), type: col("Type d'équipement"), liv: col('Date de livraison'), nom: col('Nom du client'),
+    prenom: col('Prénom du client'), verres: col('Verres réceptionnés'), vente: col('Prix de vente total'), achat: col("Prix d'achat de la monture") };
+  return rows.slice(1).filter(r => r.some(v => v !== '')).map((r, i) => {
+    const mev = isoDate(r[c.mev]);
+    if (!mev) throw new Error('date de mise en vente illisible, ligne ' + (i + 2));
+    return { id: i + 1, mise_en_vente: mev, type: String(r[c.type]), livraison: isoDate(r[c.liv]), nom: String(r[c.nom]), prenom: String(r[c.prenom]),
+      verres: String(r[c.verres]), prix_vente: amount(r[c.vente]), prix_achat: amount(r[c.achat]), etat: '', commentaire: '', valide: false };
+  });
+}
+
+function renderCnf() {
+  const date = el('cnfDate').value, old = date ? limit2Months(date) : '';
+  el('cnfBody').innerHTML = cnf.map((f, i) => {
+    const d = f.dossiers || [];
+    return '<tr><td>' + esc(f.name) + '</td><td>' + (f.dossiers ? '<select data-i="' + i + '" aria-label="Magasin"' + (f.done ? ' disabled' : '') + '><option value="">Choisir…</option>'
+      + stores.map(s => '<option' + (s === f.store ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select>' : '—') + '</td>'
+      + '<td>' + d.length + '</td><td>' + d.filter(x => x.mise_en_vente < old).length + '</td>'
+      + '<td>' + d.reduce((t, x) => t + x.prix_vente, 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) + '</td>'
+      + '<td>' + d.filter(x => !x.prix_vente).length + '</td><td>' + esc(f.result || '') + '</td></tr>';
+  }).join('');
+  const ready = cnf.filter(f => f.dossiers && f.store && !f.done);
+  const chosen = cnf.filter(f => f.store).map(f => f.store);
+  const twice = new Set(chosen).size !== chosen.length;
+  el('cnfPublish').disabled = !ready.length || !date || twice;
+  el('cnfMsg').textContent = twice ? 'Un même magasin est choisi pour deux fichiers.' : '';
+}
+
+async function publishCnf() {
+  const date = el('cnfDate').value;
+  el('cnfPublish').disabled = true;
+  for (const f of cnf.filter(x => x.dossiers && x.store && !x.done)) {
+    f.result = 'Enregistrement…'; renderCnf(); el('cnfPublish').disabled = true;
+    const content = { magasin: f.store, arrete: date, publie_le: new Date().toISOString(), publie_par: account.username, dossiers: f.dossiers };
+    try {
+      // conflictBehavior=fail : ne jamais écraser un fichier qu'un magasin a peut-être déjà rempli
+      await graph(await drivePath(CNF_DOSSIER + '/' + date + '/' + f.store + '.json') + ':/content?@microsoft.graph.conflictBehavior=fail',
+        { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(content) });
+      f.result = 'Enregistré'; f.done = true;
+    } catch (e) {
+      f.result = e.status === 409 ? 'Existe déjà : rien n\'a été écrasé'
+        : e.status === 403 ? 'Écriture non autorisée : droit à demander à l\'administrateur' : 'Échec : ' + e.message;
+    }
+    renderCnf();
+  }
+}
+
+(function initCnf() {
+  const t = new Date(); t.setDate(t.getDate() + 1); const q = new Date(t.getFullYear(), Math.floor(t.getMonth() / 3) * 3, 0);
+  // dernier fin de trimestre atteint, aujourd'hui compris
+  el('cnfDate').value = q.getFullYear() + '-' + String(q.getMonth() + 1).padStart(2, '0') + '-' + String(q.getDate()).padStart(2, '0');
+  el('cnfDate').onchange = () => { cnf.forEach(f => { f.done = false; f.result = ''; }); renderCnf(); };
+  el('cnfFiles').onchange = async () => {
+    cnf = [];
+    for (const file of el('cnfFiles').files) {
+      try { cnf.push({ name: file.name, dossiers: await readExport(file), store: '' }); }
+      catch (e) { cnf.push({ name: file.name, result: 'Fichier refusé : ' + e.message }); }
+    }
+    renderCnf();
+  };
+  el('cnfBody').onchange = e => { const i = e.target.dataset.i; if (i === undefined) return; cnf[i].store = e.target.value; cnf[i].result = ''; renderCnf(); };
+  el('cnfPublish').onclick = publishCnf;
+})();
+
 // Menu puis module : l'adresse (#eurofeu) permet d'utiliser le bouton Retour du navigateur.
 function showPage() {
   const tool = document.getElementById('tool-' + location.hash.slice(1));
   el('menu').hidden = !!tool;
+  if (tool && tool.id === 'tool-cnf') loadStores();
   document.querySelectorAll('.tool').forEach(t => { t.hidden = t !== tool; });
   window.scrollTo(0, 0);
 }
