@@ -2,13 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://login.microsoftonline.com https://graph.microsoft.com https://atheo.sharepoint.com; frame-src https://login.microsoftonline.com; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Outils compta</title>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.30.0/lib/msal-browser.min.js" integrity="sha384-YnOjsoOxSYo65h1BXWnSq24bFbqW8HfzMWSEQxYEMRmjW9Vl1J3HZI3iZxqNYvIi" crossorigin="anonymous"></script>
 <style>
   :root {
     --gold: #B8982A; --gold-light: #f5eecb;
@@ -112,7 +113,11 @@
 <main id="tool-eurofeu" class="tool">
   <div class="card">
     <h2>1. Fichier des tarifs</h2>
-    <p style="font-size:13px;margin-bottom:10px">Choisissez <strong>Tarifs_Eurofeu.xlsx</strong>.</p>
+    <p style="font-size:13px;margin-bottom:10px">Connectez-vous : les tarifs sont lus sur le SharePoint Comptabilité.</p>
+    <p style="margin-bottom:12px"><button type="button" class="btn btn-green" id="loginBtn">Se connecter avec Microsoft</button>
+      <span id="who" style="font-size:13px"></span>
+      <button type="button" class="btn btn-outline" id="logoutBtn" style="display:none">Se déconnecter</button></p>
+    <p style="font-size:13px;margin-bottom:6px">En cas de problème, choisissez <strong>Tarifs_Eurofeu.xlsx</strong> sur votre ordinateur :</p>
     <input type="file" id="tariffInput" accept=".xlsx" onchange="if (this.files[0]) loadTariffs(this.files[0])">
     <p id="tariffStatus" style="font-size:13px;margin-top:8px">Aucun tarif chargé</p>
   </div>
@@ -583,6 +588,65 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
   document.querySelectorAll('.tool').forEach(s => s.hidden = s.id !== 'tool-' + t.dataset.tool);
 }));
+
+// Connexion Microsoft et lecture des tarifs sur SharePoint, avec les droits de la personne connectée.
+const SCOPES = ['Sites.Selected'];
+const SITE = 'atheo.sharepoint.com:/sites/Comptabilite';
+const TARIFS = 'Outils/Tarifs_Eurofeu.xlsx';
+let msalApp, account;
+const el = id => document.getElementById(id);
+
+async function graph(path) {
+  let token;
+  try {
+    token = (await msalApp.acquireTokenSilent({ scopes: SCOPES, account })).accessToken;
+  } catch (e) {
+    if (e instanceof msal.InteractionRequiredAuthError) await msalApp.acquireTokenRedirect({ scopes: SCOPES, account });
+    throw e;
+  }
+  const r = await fetch('https://graph.microsoft.com/v1.0' + path, { headers: { Authorization: 'Bearer ' + token } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('erreur ' + r.status + ' : ' + ((body.error && body.error.message) || r.statusText));
+  return body;
+}
+
+async function loadFromSharePoint() {
+  el('tariffStatus').textContent = 'Lecture des tarifs sur SharePoint…';
+  try {
+    const site = await graph('/sites/' + SITE);
+    const item = await graph('/sites/' + site.id + '/drive/root:/' + TARIFS);
+    const r = await fetch(item['@microsoft.graph.downloadUrl']);
+    if (!r.ok) throw new Error('téléchargement refusé (' + r.status + ')');
+    const buf = await r.arrayBuffer();
+    loadTariffs({ name: 'SharePoint, ' + item.name, arrayBuffer: async () => buf });
+  } catch (e) {
+    el('tariffStatus').textContent = 'Aucun tarif chargé';
+    showMsg('Tarifs non lus sur SharePoint : ' + e.message, 'err');
+  }
+}
+
+async function startLogin() {
+  msalApp = new msal.PublicClientApplication({
+    auth: {
+      clientId: '3f00c416-6edb-4963-ad75-a905693287f3',
+      authority: 'https://login.microsoftonline.com/6e8dfd0e-a835-42e1-9818-09f20b1a88ce',
+      redirectUri: 'https://comptabilite-edgard.github.io/outils-compta/'
+    },
+    // sessionStorage : la connexion ne survit pas à la fermeture de l'onglet
+    cache: { cacheLocation: 'sessionStorage' }
+  });
+  await msalApp.initialize();
+  const res = await msalApp.handleRedirectPromise();
+  account = (res && res.account) || msalApp.getAllAccounts()[0];
+  el('loginBtn').onclick = () => msalApp.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
+  el('logoutBtn').onclick = () => msalApp.logoutRedirect({ account });
+  if (!account) return;
+  el('who').textContent = 'Connecté : ' + account.username + ' ';
+  el('loginBtn').style.display = 'none';
+  el('logoutBtn').style.display = 'inline-flex';
+  await loadFromSharePoint();
+}
+startLogin().catch(e => showMsg('La connexion a échoué : ' + e.message, 'err'));
 </script>
 </body>
 </html>
