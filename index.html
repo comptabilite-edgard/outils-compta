@@ -881,7 +881,8 @@ async function loadSuivi() {
     const state = x.error ? 'Fichier illisible' : !x.data ? 'Aucune liste déposée' : x.data.envoye_le ? 'Envoyé'
       : done || d.some(k => k.etat || k.commentaire) ? 'En cours' : 'Pas commencé';
     return '<tr><td>' + esc(x.store) + '</td><td>' + state + '</td><td>' + (x.data ? done + ' / ' + d.length : '') + '</td><td>' + (x.data ? fr(x.data.envoye_le) : '') + '</td><td>'
-      + (x.data ? '<button type="button" class="btn btn-outline" data-see="' + i + '">Voir</button> <button type="button" class="btn btn-outline" data-xls="' + i + '">Excel</button>' : '') + '</td></tr>';
+      + (x.data ? '<button type="button" class="btn btn-outline" data-see="' + i + '">Voir</button> <button type="button" class="btn btn-outline" data-xls="' + i + '">Excel</button>' : '')
+      + (x.data || x.error ? ' <button type="button" class="btn btn-outline" data-del="' + i + '" style="color:#B4232A;border-color:#B4232A">Annuler</button>' : '') + '</td></tr>';
   }).join('');
   const sent = suivi.filter(x => x.data && x.data.envoye_le).length, total = suivi.filter(x => x.data).length;
   el('sMsg').textContent = sent + ' magasin(s) sur ' + total + ' ont envoyé leur liste.';
@@ -906,7 +907,28 @@ function downloadExcel(list, name) {
       .concat(list.map(x => [x.store, x.data.dossiers.length, x.data.dossiers.filter(k => k.valide).length, fr(x.data.envoye_le)]))), 'Récapitulatif');
   }
   list.forEach(x => XLSX.utils.book_append_sheet(book, storeSheet(x, date), x.store.slice(0, 31)));
-  XLSX.writeFile(book, 'Commandes_non_factures_' + name + '_' + date + '.xlsx');
+  XLSX.writeFile(book, name + '-Commandés non facturés au ' + fr(date).replace(/\//g, '.') + '.xlsx');
+}
+
+// Retirer une liste déposée par erreur : le fichier va dans la corbeille du SharePoint.
+async function cancelList(store) {
+  const date = el('sDate').value;
+  try {
+    const path = await drivePath(CNF_DOSSIER + '/' + date + '/' + store + '.json');
+    // relu à l'instant : le magasin a pu saisir depuis l'affichage du suivi
+    let warning = 'Le contenu du fichier n\'a pas pu être lu.';
+    try {
+      const data = await (await fetch((await graph(path))['@microsoft.graph.downloadUrl'])).json();
+      const done = data.dossiers.filter(d => d.valide || d.etat || d.commentaire).length;
+      warning = data.envoye_le ? 'ATTENTION : le magasin a déjà envoyé ses réponses, elles seront retirées aussi.'
+        : done ? 'ATTENTION : le magasin a déjà rempli ' + done + ' dossier(s), cette saisie sera retirée aussi.' : 'Le magasin n\'a encore rien saisi.';
+    } catch (e) { /* fichier illisible : on peut quand même le retirer */ }
+    if (!confirm('Annuler la liste ' + store + ' du ' + fr(date) + ' ?\n\n' + warning + '\nElle disparaîtra de la page du magasin et restera récupérable dans la corbeille du SharePoint.')) return;
+    await graph(path, { method: 'DELETE' });
+    if (date === el('cnfDate').value) { cnf = cnf.filter(f => !(f.done && f.store === store)); el('cnfClear').hidden = !cnf.length; renderCnf(); }
+    await loadSuivi();
+    el('sMsg').textContent = 'Liste ' + store + ' annulée. Vous pouvez déposer le bon export.';
+  } catch (e) { el('sMsg').textContent = 'Annulation impossible : ' + e.message; }
 }
 
 function showDetail(x) {
@@ -920,11 +942,12 @@ function showDetail(x) {
 el('sDate').onchange = () => loadSuivi().catch(e => { el('sMsg').textContent = 'Lecture impossible : ' + e.message; });
 el('sReload').onclick = openSuivi;
 el('sBody').onclick = e => {
-  const { see, xls } = e.target.dataset;
+  const { see, xls, del } = e.target.dataset;
+  if (del !== undefined) cancelList(suivi[del].store);
   if (see !== undefined) showDetail(suivi[see]);
   if (xls !== undefined) downloadExcel([suivi[xls]], suivi[xls].store);
 };
-el('sAll').onclick = () => downloadExcel(suivi.filter(x => x.data), 'tous');
+el('sAll').onclick = () => downloadExcel(suivi.filter(x => x.data), 'Tous magasins');
 // La relance ouvre un brouillon dans la messagerie : rien ne part sans vous, et aucun nom de client n'y figure.
 el('sRemind').onclick = () => {
   const to = suivi.filter(x => x.data && !x.data.envoye_le && storeMail[x.store]).flatMap(x => storeMail[x.store]);
