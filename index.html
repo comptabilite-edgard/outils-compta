@@ -11,18 +11,20 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.30.0/lib/msal-browser.min.js" integrity="sha384-YnOjsoOxSYo65h1BXWnSq24bFbqW8HfzMWSEQxYEMRmjW9Vl1J3HZI3iZxqNYvIi" crossorigin="anonymous"></script>
 <style>
-  @font-face { font-family:'Anybody'; font-weight:300; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-300-normal.woff2) format('woff2'); unicode-range:U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC; }
-  @font-face { font-family:'Anybody'; font-weight:300; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-ext-300-normal.woff2) format('woff2'); unicode-range:U+0100-024F; }
-  @font-face { font-family:'Anybody'; font-weight:400; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-400-normal.woff2) format('woff2'); unicode-range:U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC; }
-  @font-face { font-family:'Anybody'; font-weight:400; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-ext-400-normal.woff2) format('woff2'); unicode-range:U+0100-024F; }
-  @font-face { font-family:'Anybody'; font-weight:700; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-700-normal.woff2) format('woff2'); unicode-range:U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC; }
-  @font-face { font-family:'Anybody'; font-weight:700; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-ext-700-normal.woff2) format('woff2'); unicode-range:U+0100-024F; }
+  @font-face { font-family:'Inter'; font-weight:400; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/inter@5.2.8/files/inter-latin-400-normal.woff2) format('woff2'); unicode-range:U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC; }
+  @font-face { font-family:'Inter'; font-weight:400; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/inter@5.2.8/files/inter-latin-ext-400-normal.woff2) format('woff2'); unicode-range:U+0100-024F; }
+  @font-face { font-family:'Inter'; font-weight:600; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/inter@5.2.8/files/inter-latin-600-normal.woff2) format('woff2'); unicode-range:U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC; }
+  @font-face { font-family:'Inter'; font-weight:600; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/inter@5.2.8/files/inter-latin-ext-600-normal.woff2) format('woff2'); unicode-range:U+0100-024F; }
+  @font-face { font-family:'Inter'; font-weight:700; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/inter@5.2.8/files/inter-latin-700-normal.woff2) format('woff2'); unicode-range:U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC; }
+  @font-face { font-family:'Inter'; font-weight:700; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/inter@5.2.8/files/inter-latin-ext-700-normal.woff2) format('woff2'); unicode-range:U+0100-024F; }
+  @font-face { font-family:'Fraunces'; font-weight:600; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/fraunces@5.2.8/files/fraunces-latin-600-normal.woff2) format('woff2'); unicode-range:U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC; }
+  @font-face { font-family:'Fraunces'; font-weight:600; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/fraunces@5.2.8/files/fraunces-latin-ext-600-normal.woff2) format('woff2'); unicode-range:U+0100-024F; }
   :root {
-    --brand: #490C18; --coral: #E09780; --cream: #F5EAE3;
+    --brand: #163A29; --coral: #B4232A; --cream: #F3ECDD;
     --green: #3B6D11; --green-light: #e8f2df;
-    --bg: #F5EAE3; --red: #c0392b; --red-light: #fdecea;
+    --bg: #F7F1E6; --red: #c0392b; --red-light: #fdecea;
     --orange: #e67e22; --orange-light: #fef3e2;
-    --gray: #6b7280; --border: #EBDDD5; --white: #fff;
+    --gray: #5E574A; --border: #E7DFCF; --white: #fff;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Anybody', Arial, sans-serif; background: var(--bg); color: #222; font-size: 14px; }
@@ -109,11 +111,26 @@
   .tile:hover, .tile:focus-visible { background:var(--cream); border-color:var(--coral); }
   .tile strong { display:block; color:var(--brand); font-size:16px; margin-bottom:6px; }
   .back { display:inline-block; margin-bottom:16px; color:var(--brand); font-weight:600; }
-  header h1, .card h2, .menu h2, .tile strong { text-transform: uppercase; font-weight: 700; }
-  .menu h2 { font-family: inherit; font-size: 20px; }
-  .btn, .filter-btn, .tile { font-family: inherit; }
-  .drop-zone { background: #FBF7F4; }
-  footer { color: var(--brand); }
+  body { font-family: 'Inter', Arial, sans-serif; color: #1C1710; font-size: 15px; line-height: 1.5; }
+  header { background: linear-gradient(135deg,#0E2117,#1B4A32); color: #fff; border-bottom: 0; max-width: 1064px; margin: 20px auto 0; border-radius: 22px; padding: 22px 28px; flex-wrap: wrap; }
+  header p, #who { color: #D9E4DC; opacity: 1; }
+  .logo { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 30px; letter-spacing: 0; color: #fff; border-right-color: rgba(255,255,255,.25); }
+  header .btn-outline { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+  h1, .card h2, .menu h2, .tile strong { font-family: 'Fraunces', Georgia, serif; font-weight: 600; }
+  header h1 { font-size: 22px; }
+  .card { border-radius: 20px; box-shadow: 0 8px 24px rgba(40,30,10,.06); }
+  .card h2 { font-size: 19px; color: #1C1710; }
+  .menu h2 { font-size: 24px; color: #1C1710; }
+  .tile { border-top: 1px solid var(--border); border-radius: 20px; padding: 26px; box-shadow: 0 8px 24px rgba(40,30,10,.06); }
+  .tile::before { content: ''; display: block; width: 40px; height: 3px; background: var(--coral); margin-bottom: 16px; }
+  .tile strong { font-size: 20px; color: #1C1710; }
+  .tile:hover, .tile:focus-visible { background: #fff; border-color: var(--coral); }
+  .btn { border-radius: 10px; min-height: 42px; }
+  .btn, .filter-btn, .tile, input, select { font-family: inherit; }
+  .btn-gold { background: var(--coral); color: #fff; }
+  .drop-zone { background: #FBF8F1; }
+  footer { color: var(--gray); font-size: 12px; }
+  @media (max-width: 1100px) { header { margin: 12px 18px 0; } }
 </style>
 </head>
 <body>
