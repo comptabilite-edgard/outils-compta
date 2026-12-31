@@ -122,10 +122,12 @@
 </nav>
 <main id="tool-eurofeu" class="tool" hidden>
   <div class="card">
-    <h2>1. Fichier des tarifs</h2>
+    <h2>Tarifs contractuels</h2>
     <p style="font-size:13px;margin-bottom:10px">Les tarifs sont lus sur le SharePoint Comptabilité.</p>
+    <div id="manual" hidden>
     <p style="font-size:13px;margin-bottom:6px">En cas de problème, choisissez <strong>Tarifs_Eurofeu.xlsx</strong> sur votre ordinateur :</p>
     <input type="file" id="tariffInput" accept=".xlsx" onchange="if (this.files[0]) loadTariffs(this.files[0])">
+    </div>
     <p id="tariffStatus" style="font-size:13px;margin-top:8px">Aucun tarif chargé</p>
   </div>
   <div class="card no-print">
@@ -628,6 +630,7 @@ async function loadFromSharePoint() {
     loadTariffs({ name: 'SharePoint, ' + item.name, arrayBuffer: async () => buf });
   } catch (e) {
     el('tariffStatus').textContent = 'Aucun tarif chargé';
+    el('manual').hidden = false;
     showMsg('Tarifs non lus sur SharePoint : ' + e.message, 'err');
   }
 }
