@@ -882,6 +882,7 @@ async function loadSuivi() {
       : done || d.some(k => k.etat || k.commentaire) ? 'En cours' : 'Pas commencé';
     return '<tr><td>' + esc(x.store) + '</td><td>' + state + '</td><td>' + (x.data ? done + ' / ' + d.length : '') + '</td><td>' + (x.data ? fr(x.data.envoye_le) : '') + '</td><td>'
       + (x.data ? '<button type="button" class="btn btn-outline" data-see="' + i + '">Voir</button> <button type="button" class="btn btn-outline" data-xls="' + i + '">Excel</button>' : '')
+      + (x.data && x.data.envoye_le ? ' <button type="button" class="btn btn-outline" data-open="' + i + '">Rouvrir</button>' : '')
       + (x.data || x.error ? ' <button type="button" class="btn btn-outline" data-del="' + i + '" style="color:#B4232A;border-color:#B4232A">Annuler</button>' : '') + '</td></tr>';
   }).join('');
   const sent = suivi.filter(x => x.data && x.data.envoye_le).length, total = suivi.filter(x => x.data).length;
@@ -908,6 +909,25 @@ function downloadExcel(list, name) {
   }
   list.forEach(x => XLSX.utils.book_append_sheet(book, storeSheet(x, date), x.store.slice(0, 31)));
   XLSX.writeFile(book, name + '-Commandés non facturés au ' + fr(date).replace(/\//g, '.') + '.xlsx');
+}
+
+// Rouvrir une liste envoyée : la saisie du magasin est conservée, seul l'envoi est retiré.
+async function reopenList(store) {
+  const date = el('sDate').value;
+  if (!confirm('Rouvrir la liste ' + store + ' du ' + fr(date) + ' ?\n\nLe magasin pourra corriger sa saisie, puis devra la renvoyer. Votre export Excel actuel ne sera plus à jour.')) return;
+  try {
+    const path = await drivePath(CNF_DOSSIER + '/' + date + '/' + store + '.json');
+    const item = await graph(path);
+    const data = await (await fetch(item['@microsoft.graph.downloadUrl'])).json();
+    delete data.envoye_le;
+    delete data.envoye_par;
+    data.rouvert_le = new Date().toISOString();
+    data.rouvert_par = account.username;
+    // If-Match : rien n'est écrasé si le fichier a changé entre la lecture et l'écriture
+    await graph(path + ':/content', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': item.eTag }, body: JSON.stringify(data) });
+    await loadSuivi();
+    el('sMsg').textContent = 'Liste ' + store + ' rouverte. Prévenez le magasin : il doit recharger sa page, décocher « Validé » sur les lignes à corriger, puis renvoyer.';
+  } catch (e) { el('sMsg').textContent = 'Réouverture impossible : ' + e.message; }
 }
 
 // Retirer une liste déposée par erreur : le fichier va dans la corbeille du SharePoint.
@@ -942,7 +962,8 @@ function showDetail(x) {
 el('sDate').onchange = () => loadSuivi().catch(e => { el('sMsg').textContent = 'Lecture impossible : ' + e.message; });
 el('sReload').onclick = openSuivi;
 el('sBody').onclick = e => {
-  const { see, xls, del } = e.target.dataset;
+  const { see, xls, del, open } = e.target.dataset;
+  if (open !== undefined) reopenList(suivi[open].store);
   if (del !== undefined) cancelList(suivi[del].store);
   if (see !== undefined) showDetail(suivi[see]);
   if (xls !== undefined) downloadExcel([suivi[xls]], suivi[xls].store);
