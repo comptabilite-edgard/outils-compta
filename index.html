@@ -153,8 +153,7 @@
 <main id="menu" class="menu no-print" hidden>
   <h2>Choisissez un outil</h2>
   <a class="tile" href="#eurofeu"><strong>Factures Eurofeu</strong>Vérifier qu'une facture respecte les tarifs du contrat.</a>
-  <a class="tile" href="#cnf"><strong>Commandés non facturés</strong>Déposer les exports Optimum et préparer un fichier par magasin.</a>
-  <a class="tile" href="#suivi"><strong>Suivi des magasins</strong>Avancement, réponses, export Excel et relances.</a>
+  <a class="tile" href="#cnf"><strong>Commandés non facturés</strong>Déposer les exports, suivre les réponses des magasins, exporter et relancer.</a>
 </main>
 <main id="tool-cnf" class="tool" hidden>
   <a class="back" href="#">← Retour au menu</a>
@@ -179,11 +178,8 @@
     <p style="margin-top:16px"><button type="button" class="btn btn-green" id="cnfPublish" disabled>Enregistrer sur SharePoint</button></p>
     <p id="cnfMsg" role="status" style="font-size:13px;margin-top:8px"></p>
   </div>
-</main>
-<main id="tool-suivi" class="tool" hidden>
-  <a class="back" href="#">← Retour au menu</a>
   <div class="card">
-    <h2>Suivi des commandés non facturés</h2>
+    <h2>3. Suivi des magasins</h2>
     <p style="margin-bottom:12px"><label>Liste du <select id="sDate"></select></label>
       <button type="button" class="btn btn-outline" id="sReload">Actualiser</button></p>
     <p id="sMsg" role="status" style="font-size:13px;margin-bottom:10px"></p>
@@ -815,6 +811,8 @@ async function publishCnf() {
     }
     renderCnf();
   }
+  // le suivi affiche aussitôt la liste qui vient d'être déposée
+  if (cnf.some(f => f.done)) { el('sDate').innerHTML = '<option value="' + esc(date) + '" selected></option>'; await openSuivi(); }
 }
 
 (function initCnf() {
@@ -938,8 +936,7 @@ el('sRemind').onclick = () => {
 function showPage() {
   const tool = document.getElementById('tool-' + location.hash.slice(1));
   el('menu').hidden = !!tool;
-  if (tool && tool.id === 'tool-cnf') loadStores();
-  if (tool && tool.id === 'tool-suivi') openSuivi();
+  if (tool && tool.id === 'tool-cnf') openSuivi();
   document.querySelectorAll('.tool').forEach(t => { t.hidden = t !== tool; });
   window.scrollTo(0, 0);
 }
