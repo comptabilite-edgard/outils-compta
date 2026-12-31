@@ -154,6 +154,7 @@
   <h2>Choisissez un outil</h2>
   <a class="tile" href="#eurofeu"><strong>Factures Eurofeu</strong>Vérifier qu'une facture respecte les tarifs du contrat.</a>
   <a class="tile" href="#cnf"><strong>Commandés non facturés</strong>Déposer les exports Optimum et préparer un fichier par magasin.</a>
+  <a class="tile" href="#suivi"><strong>Suivi des magasins</strong>Avancement, réponses, export Excel et relances.</a>
 </main>
 <main id="tool-cnf" class="tool" hidden>
   <a class="back" href="#">← Retour au menu</a>
@@ -177,6 +178,30 @@
     </table></div>
     <p style="margin-top:16px"><button type="button" class="btn btn-green" id="cnfPublish" disabled>Enregistrer sur SharePoint</button></p>
     <p id="cnfMsg" role="status" style="font-size:13px;margin-top:8px"></p>
+  </div>
+</main>
+<main id="tool-suivi" class="tool" hidden>
+  <a class="back" href="#">← Retour au menu</a>
+  <div class="card">
+    <h2>Suivi des commandés non facturés</h2>
+    <p style="margin-bottom:12px"><label>Liste du <select id="sDate"></select></label>
+      <button type="button" class="btn btn-outline" id="sReload">Actualiser</button></p>
+    <p id="sMsg" role="status" style="font-size:13px;margin-bottom:10px"></p>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Magasin</th><th>Avancement</th><th>Validés</th><th>Envoyé le</th><th></th></tr></thead>
+      <tbody id="sBody"></tbody>
+    </table></div>
+    <p style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+      <button type="button" class="btn btn-green" id="sAll" disabled>Excel de tous les magasins</button>
+      <button type="button" class="btn btn-outline" id="sRemind" disabled>Préparer le mail de relance</button>
+    </p>
+  </div>
+  <div class="card" id="sDetail" hidden>
+    <h2 id="sDetailTitle"></h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Client</th><th>Équipement</th><th>Mise en vente</th><th>Prix de vente</th><th>Situation</th><th>Commentaire</th><th>Validé</th></tr></thead>
+      <tbody id="sDetailBody"></tbody>
+    </table></div>
   </div>
 </main>
 <main id="tool-eurofeu" class="tool" hidden>
@@ -697,7 +722,7 @@ async function loadFromSharePoint() {
 
 // ---- Commandés non facturés : lecture des exports et un fichier par magasin sur SharePoint ----
 const CNF_DOSSIER = 'Commandés non facturés';
-let siteId, stores = [], cnf = [];
+let siteId, stores = [], storeMail = {}, cnf = [], suivi = [];
 const enc = path => path.split('/').map(encodeURIComponent).join('/');
 const drivePath = async path => {
   siteId = siteId || (await graph('/sites/' + SITE)).id;
@@ -724,8 +749,15 @@ async function loadStores() {
     const item = await graph(await drivePath('Outils/Magasins.xlsx'));
     const buf = await (await fetch(item['@microsoft.graph.downloadUrl'])).arrayBuffer();
     const wb = XLSX.read(buf, { type: 'array' });
-    stores = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }).slice(1)
-      .map(r => String(r[0] || '').trim()).filter(c => /^[\p{L}\p{N} _-]+$/u.test(c));
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+    const mail = (rows[0] || []).findIndex(h => /mail|adresse/i.test(String(h)));
+    stores = [];
+    rows.slice(1).forEach(r => {
+      const code = String(r[0] || '').trim();
+      if (!/^[\p{L}\p{N} _-]+$/u.test(code)) return;
+      stores.push(code);
+      if (mail >= 0) storeMail[code] = String(r[mail] || '').trim();
+    });
     if (!stores.length) throw new Error('aucun code magasin en première colonne');
     el('cnfStores').textContent = stores.length + ' magasins lus dans Outils/Magasins.xlsx';
   } catch (e) {
@@ -812,11 +844,102 @@ async function publishCnf() {
   el('cnfPublish').onclick = publishCnf;
 })();
 
+// ---- Suivi : lecture des fichiers des magasins, export Excel et relance ----
+const fr = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '';
+const children = async path => (await graph(await drivePath(path) + ':/children?$top=200')).value || [];
+
+async function openSuivi() {
+  el('sMsg').textContent = 'Chargement…';
+  try {
+    await loadStores();
+    const dates = (await children(CNF_DOSSIER)).filter(f => f.folder && /^\d{4}-\d{2}-\d{2}$/.test(f.name)).map(f => f.name).sort().reverse();
+    const current = el('sDate').value;
+    el('sDate').innerHTML = dates.map(d => '<option value="' + d + '"' + (d === current ? ' selected' : '') + '>' + fr(d) + '</option>').join('');
+    if (!dates.length) { el('sMsg').textContent = 'Aucune liste enregistrée.'; return; }
+    await loadSuivi();
+  } catch (e) { el('sMsg').textContent = 'Lecture impossible : ' + e.message; }
+}
+
+async function loadSuivi() {
+  const date = el('sDate').value;
+  el('sMsg').textContent = 'Lecture des réponses…';
+  el('sDetail').hidden = true; el('sAll').disabled = el('sRemind').disabled = true;
+  const files = (await children(CNF_DOSSIER + '/' + date)).filter(f => f.name.endsWith('.json'));
+  const read = await Promise.all(files.map(async f => {
+    try {
+      const r = await fetch(f['@microsoft.graph.downloadUrl']);
+      if (!r.ok) throw new Error(r.status);
+      const data = await r.json();
+      return { store: f.name.slice(0, -5), data };
+    } catch (e) { return { store: f.name.slice(0, -5), error: true }; }
+  }));
+  if (date !== el('sDate').value) return;
+  const missing = stores.filter(c => !read.some(x => x.store === c)).map(store => ({ store }));
+  suivi = [...read, ...missing].sort((a, b) => a.store.localeCompare(b.store, 'fr'));
+  el('sBody').innerHTML = suivi.map((x, i) => {
+    const d = x.data ? x.data.dossiers : [];
+    const done = d.filter(k => k.valide).length;
+    const state = x.error ? 'Fichier illisible' : !x.data ? 'Aucune liste déposée' : x.data.envoye_le ? 'Envoyé'
+      : done || d.some(k => k.etat || k.commentaire) ? 'En cours' : 'Pas commencé';
+    return '<tr><td>' + esc(x.store) + '</td><td>' + state + '</td><td>' + (x.data ? done + ' / ' + d.length : '') + '</td><td>' + (x.data ? fr(x.data.envoye_le) : '') + '</td><td>'
+      + (x.data ? '<button type="button" class="btn btn-outline" data-see="' + i + '">Voir</button> <button type="button" class="btn btn-outline" data-xls="' + i + '">Excel</button>' : '') + '</td></tr>';
+  }).join('');
+  const sent = suivi.filter(x => x.data && x.data.envoye_le).length, total = suivi.filter(x => x.data).length;
+  el('sMsg').textContent = sent + ' magasin(s) sur ' + total + ' ont envoyé leur liste.';
+  el('sAll').disabled = !total;
+  el('sRemind').disabled = !suivi.some(x => x.data && !x.data.envoye_le && storeMail[x.store]);
+}
+
+function storeSheet(x, date) {
+  const old = limit2Months(date);
+  const rows = [['Nom', 'Prénom', 'Équipement', 'Mise en vente', 'Plus de 2 mois', 'Verres réceptionnés', 'Prix de vente', 'Prix achat monture', 'Situation', 'Commentaire', 'Validé']]
+    .concat(x.data.dossiers.map(d => [d.nom, d.prenom, d.type, fr(d.mise_en_vente), d.mise_en_vente < old ? 'Oui' : 'Non', d.verres, Number(d.prix_vente), Number(d.prix_achat), d.etat, d.commentaire, d.valide ? 'Oui' : 'Non']));
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  sheet['!cols'] = [18, 16, 18, 14, 14, 12, 14, 16, 18, 50, 8].map(wch => ({ wch }));
+  sheet['!autofilter'] = { ref: sheet['!ref'] };
+  return sheet;
+}
+
+function downloadExcel(list, name) {
+  const date = el('sDate').value, book = XLSX.utils.book_new();
+  if (list.length > 1) {
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['Magasin', 'Dossiers', 'Validés', 'Envoyé le']]
+      .concat(list.map(x => [x.store, x.data.dossiers.length, x.data.dossiers.filter(k => k.valide).length, fr(x.data.envoye_le)]))), 'Récapitulatif');
+  }
+  list.forEach(x => XLSX.utils.book_append_sheet(book, storeSheet(x, date), x.store.slice(0, 31)));
+  XLSX.writeFile(book, 'Commandes_non_factures_' + name + '_' + date + '.xlsx');
+}
+
+function showDetail(x) {
+  el('sDetail').hidden = false;
+  el('sDetailTitle').textContent = x.store;
+  el('sDetailBody').innerHTML = x.data.dossiers.map(d => '<tr><td>' + esc(d.nom + ' ' + d.prenom) + '</td><td>' + esc(d.type) + '</td><td>' + fr(d.mise_en_vente) + '</td><td>'
+    + Number(d.prix_vente).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) + '</td><td>' + esc(d.etat) + '</td><td>' + esc(d.commentaire) + '</td><td>' + (d.valide ? 'Oui' : 'Non') + '</td></tr>').join('');
+  el('sDetail').scrollIntoView({ behavior: 'smooth' });
+}
+
+el('sDate').onchange = () => loadSuivi().catch(e => { el('sMsg').textContent = 'Lecture impossible : ' + e.message; });
+el('sReload').onclick = openSuivi;
+el('sBody').onclick = e => {
+  const { see, xls } = e.target.dataset;
+  if (see !== undefined) showDetail(suivi[see]);
+  if (xls !== undefined) downloadExcel([suivi[xls]], suivi[xls].store);
+};
+el('sAll').onclick = () => downloadExcel(suivi.filter(x => x.data), 'tous');
+// La relance ouvre un brouillon dans la messagerie : rien ne part sans vous, et aucun nom de client n'y figure.
+el('sRemind').onclick = () => {
+  const to = suivi.filter(x => x.data && !x.data.envoye_le && storeMail[x.store]).map(x => storeMail[x.store]);
+  const body = 'Bonjour,\n\nMerci de compléter et d\'envoyer votre liste des dossiers commandés non facturés du ' + fr(el('sDate').value)
+    + ' :\nhttps://comptabilite-edgard.github.io/portail/\n\nMerci d\'avance,\nLa comptabilité';
+  location.href = 'mailto:?bcc=' + [...new Set(to)].map(encodeURIComponent).join(',') + '&subject=' + encodeURIComponent('Dossiers commandés non facturés : à compléter') + '&body=' + encodeURIComponent(body);
+};
+
 // Menu puis module : l'adresse (#eurofeu) permet d'utiliser le bouton Retour du navigateur.
 function showPage() {
   const tool = document.getElementById('tool-' + location.hash.slice(1));
   el('menu').hidden = !!tool;
   if (tool && tool.id === 'tool-cnf') loadStores();
+  if (tool && tool.id === 'tool-suivi') openSuivi();
   document.querySelectorAll('.tool').forEach(t => { t.hidden = t !== tool; });
   window.scrollTo(0, 0);
 }
