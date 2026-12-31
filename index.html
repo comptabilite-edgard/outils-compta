@@ -751,8 +751,9 @@ async function loadStores() {
     rows.slice(1).forEach(r => {
       const code = String(r[0] || '').trim();
       if (!/^[\p{L}\p{N} _-]+$/u.test(code)) return;
-      stores.push(code);
-      if (mail >= 0) storeMail[code] = String(r[mail] || '').trim();
+      if (!stores.includes(code)) stores.push(code);
+      const address = mail >= 0 ? String(r[mail] || '').trim() : '';
+      if (address) storeMail[code] = [...(storeMail[code] || []), address];
     });
     if (!stores.length) throw new Error('aucun code magasin en première colonne');
     el('cnfStores').textContent = stores.length + ' magasins lus dans Outils/Magasins.xlsx';
@@ -926,7 +927,7 @@ el('sBody').onclick = e => {
 el('sAll').onclick = () => downloadExcel(suivi.filter(x => x.data), 'tous');
 // La relance ouvre un brouillon dans la messagerie : rien ne part sans vous, et aucun nom de client n'y figure.
 el('sRemind').onclick = () => {
-  const to = suivi.filter(x => x.data && !x.data.envoye_le && storeMail[x.store]).map(x => storeMail[x.store]);
+  const to = suivi.filter(x => x.data && !x.data.envoye_le && storeMail[x.store]).flatMap(x => storeMail[x.store]);
   const body = 'Bonjour,\n\nMerci de compléter et d\'envoyer votre liste des dossiers commandés non facturés du ' + fr(el('sDate').value)
     + ' :\nhttps://comptabilite-edgard.github.io/portail/\n\nMerci d\'avance,\nLa comptabilité';
   location.href = 'mailto:?bcc=' + [...new Set(to)].map(encodeURIComponent).join(',') + '&subject=' + encodeURIComponent('Dossiers commandés non facturés : à compléter') + '&body=' + encodeURIComponent(body);
