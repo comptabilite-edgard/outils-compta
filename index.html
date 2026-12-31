@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://login.microsoftonline.com https://graph.microsoft.com https://atheo.sharepoint.com; frame-src https://login.microsoftonline.com; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://login.microsoftonline.com https://graph.microsoft.com https://atheo.sharepoint.com; frame-src https://login.microsoftonline.com; style-src 'unsafe-inline'; img-src data: blob:; font-src data: https://cdn.jsdelivr.net; form-action 'none'; base-uri 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,15 +11,21 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.30.0/lib/msal-browser.min.js" integrity="sha384-YnOjsoOxSYo65h1BXWnSq24bFbqW8HfzMWSEQxYEMRmjW9Vl1J3HZI3iZxqNYvIi" crossorigin="anonymous"></script>
 <style>
+  @font-face { font-family:'Anybody'; font-weight:300; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-300-normal.woff2) format('woff2'); unicode-range:U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC; }
+  @font-face { font-family:'Anybody'; font-weight:300; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-ext-300-normal.woff2) format('woff2'); unicode-range:U+0100-024F; }
+  @font-face { font-family:'Anybody'; font-weight:400; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-400-normal.woff2) format('woff2'); unicode-range:U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC; }
+  @font-face { font-family:'Anybody'; font-weight:400; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-ext-400-normal.woff2) format('woff2'); unicode-range:U+0100-024F; }
+  @font-face { font-family:'Anybody'; font-weight:700; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-700-normal.woff2) format('woff2'); unicode-range:U+0000-00FF, U+0152-0153, U+2000-206F, U+20AC; }
+  @font-face { font-family:'Anybody'; font-weight:700; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/@fontsource/anybody@5.3.1/files/anybody-latin-ext-700-normal.woff2) format('woff2'); unicode-range:U+0100-024F; }
   :root {
     --brand: #490C18; --coral: #E09780; --cream: #F5EAE3;
     --green: #3B6D11; --green-light: #e8f2df;
-    --bg: #FBF7F4; --red: #c0392b; --red-light: #fdecea;
+    --bg: #F5EAE3; --red: #c0392b; --red-light: #fdecea;
     --orange: #e67e22; --orange-light: #fef3e2;
     --gray: #6b7280; --border: #EBDDD5; --white: #fff;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, sans-serif; background: var(--bg); color: #222; font-size: 14px; }
+  body { font-family: 'Anybody', Arial, sans-serif; background: var(--bg); color: #222; font-size: 14px; }
   header { background: white; color: var(--brand); border-bottom: 3px solid var(--coral); padding: 18px 28px; display: flex; align-items: center; gap: 14px; }
   header h1 { font-size: 18px; font-weight: 700; }
   header p { font-size: 12px; opacity: .8; margin-top: 3px; }
@@ -103,6 +109,11 @@
   .tile:hover, .tile:focus-visible { background:var(--cream); border-color:var(--coral); }
   .tile strong { display:block; color:var(--brand); font-size:16px; margin-bottom:6px; }
   .back { display:inline-block; margin-bottom:16px; color:var(--brand); font-weight:600; }
+  header h1, .card h2, .menu h2, .tile strong { text-transform: uppercase; font-weight: 700; }
+  .menu h2 { font-family: inherit; font-size: 20px; }
+  .btn, .filter-btn, .tile { font-family: inherit; }
+  .drop-zone { background: #FBF7F4; }
+  footer { color: var(--brand); }
 </style>
 </head>
 <body>
