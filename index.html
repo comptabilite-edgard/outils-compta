@@ -95,6 +95,7 @@
     .card { border: none; padding: 0; }
     #tableWrapper { max-height: none; overflow: visible; border: none; }
   }
+  [hidden] { display:none !important; }
   .tabs { display:flex; gap:4px; padding:0 28px; background:#fff; border-bottom:1px solid var(--border); }
   .tab { border:0; background:none; padding:13px 16px; font:inherit; font-weight:600; color:var(--gray); border-bottom:3px solid transparent; cursor:pointer; }
   .tab.active { color:var(--green); border-bottom-color:var(--gold); }
@@ -106,17 +107,23 @@
     <h1>Outils compta</h1>
     <p>Groupe Edgard — Service comptabilité</p>
   </div>
+  <div id="session" hidden style="margin-left:auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <span id="who" style="font-size:13px"></span>
+    <button type="button" class="btn btn-outline" id="logoutBtn">Se déconnecter</button>
+  </div>
 </header>
-<nav class="tabs no-print">
+<section id="gate" class="card" style="max-width:520px;margin:40px auto;text-align:center">
+  <p style="margin-bottom:16px">Connectez-vous avec votre compte Microsoft pour accéder aux outils.</p>
+  <button type="button" class="btn btn-green" id="loginBtn" disabled>Se connecter avec Microsoft</button>
+  <p id="loginError" role="alert" style="color:var(--red);margin-top:12px"></p>
+</section>
+<nav class="tabs no-print" hidden>
   <button class="tab active" data-tool="eurofeu">Factures Eurofeu</button>
 </nav>
-<main id="tool-eurofeu" class="tool">
+<main id="tool-eurofeu" class="tool" hidden>
   <div class="card">
     <h2>1. Fichier des tarifs</h2>
-    <p style="font-size:13px;margin-bottom:10px">Connectez-vous : les tarifs sont lus sur le SharePoint Comptabilité.</p>
-    <p style="margin-bottom:12px"><button type="button" class="btn btn-green" id="loginBtn">Se connecter avec Microsoft</button>
-      <span id="who" style="font-size:13px"></span>
-      <button type="button" class="btn btn-outline" id="logoutBtn" style="display:none">Se déconnecter</button></p>
+    <p style="font-size:13px;margin-bottom:10px">Les tarifs sont lus sur le SharePoint Comptabilité.</p>
     <p style="font-size:13px;margin-bottom:6px">En cas de problème, choisissez <strong>Tarifs_Eurofeu.xlsx</strong> sur votre ordinateur :</p>
     <input type="file" id="tariffInput" accept=".xlsx" onchange="if (this.files[0]) loadTariffs(this.files[0])">
     <p id="tariffStatus" style="font-size:13px;margin-top:8px">Aucun tarif chargé</p>
@@ -636,17 +643,20 @@ async function startLogin() {
     cache: { cacheLocation: 'sessionStorage' }
   });
   await msalApp.initialize();
-  const res = await msalApp.handleRedirectPromise();
-  account = (res && res.account) || msalApp.getAllAccounts()[0];
   el('loginBtn').onclick = () => msalApp.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
   el('logoutBtn').onclick = () => msalApp.logoutRedirect({ account });
+  el('loginBtn').disabled = false;
+  const res = await msalApp.handleRedirectPromise();
+  account = (res && res.account) || msalApp.getAllAccounts()[0];
   if (!account) return;
-  el('who').textContent = 'Connecté : ' + account.username + ' ';
-  el('loginBtn').style.display = 'none';
-  el('logoutBtn').style.display = 'inline-flex';
+  el('who').textContent = account.username;
+  el('gate').hidden = true;
+  el('session').hidden = false;
+  document.querySelector('.tabs').hidden = false;
+  el('tool-eurofeu').hidden = false;
   await loadFromSharePoint();
 }
-startLogin().catch(e => showMsg('La connexion a échoué : ' + e.message, 'err'));
+startLogin().catch(e => { el('loginError').textContent = 'La connexion a échoué : ' + e.message; });
 </script>
 </body>
 </html>
